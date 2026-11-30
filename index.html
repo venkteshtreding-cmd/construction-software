@@ -1,4 +1,5 @@
 <!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Company ERP</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1e3a8a"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ERP">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{--bg:#f1f5f9;--pri:#4f46e5;--pri2:#7c3aed;--tx:#0f172a;--mu:#64748b;--bd:#e2e8f0}
@@ -67,11 +68,11 @@ async function loadRef(){if(!cid){items=[];parties=[];emps=[];return}
 const NAV=[['Main',[['dash','Dashboard','home'],['notifs','Notifications','bell']]],['Operations',[['production','Production','layers'],['sale','Sale','cart'],['receive','Material Receive','truck'],['issue','Material Issue / Used','tag'],['stock','Stock','box'],['expreq','Expense Request','alert'],['saldem','Salary Demand','users'],['empbook','Employee Book','layers'],['vouchers','Payment Vouchers','rup'],['quotation','Quotations','tag'],['order','Sales Orders','cart'],['report','Daily Report','dl'],['weekly','Weekly Report','dl'],['demand','Material Demand','alert'],['payments','Payments / Receipt','rup'],['statement','Party Statement','users']]],['Master',[['parties','Parties','users'],['items','Items','tag'],['employees','Employees','users']]],['Admin',[['companies','Companies','bld'],['users','Users','shield'],['settings','Company Settings','bld'],['activity','Activity History','layers'],['backup','Backup','dl']],1]];
 function shell(){const adm=me.role=='admin',ini=(me.full_name||me.username)[0].toUpperCase();
  $('#app').innerHTML=`<aside class=side id=sd><div class=brand><div class=logo>${ic('bld')}</div>Company ERP</div><div class=menu>${NAV.filter(s=>!s[2]||adm).map(s=>`<small>${s[0]}</small>${s[1].map(n=>`<a class="${n[0]==tab?'on':''}" onclick="go('${n[0]}')">${ic(n[2])}${n[1]}</a>`).join('')}`).join('')}</div><div class=menu style="flex:none"><a onclick="sb.auth.signOut().then(boot)">${ic('out')}Logout</a></div></aside>
- <div class=main><div class=top><span class=hb onclick="$('#sd').classList.toggle('o')">${ic('menu')}</span><select onchange="setCo(this.value)">${cos.map(c=>`<option value="${c.id}" ${c.id==cid?'selected':''}>${esc(c.name)}</option>`).join('')||'<option>No company</option>'}</select><span class=sp></span><button class="btn g sm" style="position:relative" title="Notifications" onclick="go('notifs')">${ic('bell')}<span id=bb class=bdg></span></button><span class="bd ${adm?'':'gn'}">${adm?'Admin':'User'}</span><div class=av title="Change password" onclick="chPw()">${esc(ini)}</div></div><div class=pg id=pg></div></div>`;
+ <div class=main><div class=top><span class=hb onclick="$('#sd').classList.toggle('o')">${ic('menu')}</span><select onchange="setCo(this.value)">${cos.map(c=>`<option value="${c.id}" ${c.id==cid?'selected':''}>${esc(c.name)}</option>`).join('')||'<option>No company</option>'}</select><span class=sp></span><button id=inst class="btn g sm" style="display:none" onclick="_ip&&_ip.prompt()">Install App</button><button class="btn g sm" style="position:relative" title="Notifications" onclick="go('notifs')">${ic('bell')}<span id=bb class=bdg></span></button><span class="bd ${adm?'':'gn'}">${adm?'Admin':'User'}</span><div class=av title="Change password" onclick="chPw()">${esc(ini)}</div></div><div class=pg id=pg></div></div>`;
  if(!adm){$('#sd').remove();document.querySelector('.hb').remove();document.querySelector('.main').classList.add('nos');const tp=document.querySelector('.top');
   if(tab!='uhome')tp.insertAdjacentHTML('afterbegin',`<button class="btn g sm" onclick="go('uhome')">← Back</button>`);
   tp.insertAdjacentHTML('beforeend',`<button class="btn g sm" title="Logout" onclick="sb.auth.signOut().then(boot)">${ic('out')}</button>`)}
- render();refreshBell()}
+ render();refreshBell();if(window._ip&&$('#inst'))$('#inst').style.display=''}
 function go(t){tab=t;shell()}
 async function setCo(v){cid=v;localStorage.setItem('cid',v);await loadRef();render()}
 function chPw(){modal('Password badla',[{k:'p',l:'Navin password',t:'password'}],async f=>{if(fail((await sb.auth.updateUser({password:pw(f.get('p'))})).error))return;toast('Password badalla');return 1})}
@@ -422,5 +423,7 @@ function quickNew(k){if(k=='employee')return quickEmp();document.querySelectorAl
   if(it){v.kind=k;v.unit=f.get('unit')||'nos';if(f.get('min_stock'))v.min_stock=+f.get('min_stock');if(f.get('opening_stock'))v.opening_stock=+f.get('opening_stock')}else{v.type=k;if(f.get('phone'))v.phone=f.get('phone')}
   if(fail((await sb.from(it?'items':'parties').insert(v)).error))return;
   await loadRef();toast('Saved');setTimeout(()=>window.add&&window.add(),0);return 1})}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._ip=e;const b=$('#inst');if(b)b.style.display=''});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 boot();
 </script></body></html>
