@@ -137,7 +137,7 @@ async function render(){
  else if(tab=='activity')page({title:'Activity History',table:'activity_log',ro:1,fields:[],cols:['created_at','user_name','action','table_name','details']});
  else if(tab=='notifs')notifUI();
  else if(tab=='stock')stockUI();else if(tab=='users')usersUI();
- else if(tab=='backup')$('#pg').innerHTML=`<div class=ph><h1>Backup</h1></div><div class=card><h3>${esc((cos.find(c=>c.id==cid)||{}).name)}</h3><p style="color:var(--mu);margin-bottom:14px">Hya company cha sagla data (items, parties, entries, payments, notifications) JSON file madhe download hoil.</p><button class=btn onclick="backup()">${ic('dl')}Download Backup</button></div>`}
+ else if(tab=='backup')$('#pg').innerHTML=`<div class=ph><h1>Backup</h1></div><div class=card><h3>${esc((cos.find(c=>c.id==cid)||{}).name)}</h3><p style="color:var(--mu);margin-bottom:14px">Hya company cha sagla data (items, parties, entries, payments, demands, quotations, orders, vouchers, employees, salary/expense requests, employee book, settings, notifications, activity) JSON file madhe download hoil.</p><button class=btn onclick="backup()">${ic('dl')}Download Backup</button></div>`}
 
 async function dash(){
  const d7=new Date(Date.now()-6*864e5-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),T=today();
@@ -172,7 +172,7 @@ async function usersUI(){
   await sb.from('user_companies').delete().eq('user_id',id);const cs=f.getAll('c');if(cs.length)await sb.from('user_companies').insert(cs.map(c=>({user_id:id,company_id:c})));toast('Updated');usersUI();return 1})}
 async function toggleU(id,a){if(id==me.id)return toast('Swatahla disable karu shakat nahi');fail((await sb.from('profiles').update({active:a}).eq('id',id)).error);usersUI()}
 async function backup(){const out={company:cos.find(c=>c.id==cid),date:new Date().toISOString()};
- for(const t of['items','parties','txns','payments','notifications']){const{data,error}=await sb.from(t).select('*').eq('company_id',cid);if(fail(error))return;out[t]=data}
+ for(const t of['items','parties','txns','payments','demands','quotations','sales_orders','vouchers','employees','employee_pay','salary_demands','expense_requests','emp_entries','company_settings','notifications','activity_log']){const{data,error}=await sb.from(t).select('*').eq('company_id',cid);out[t]=error?'SKIPPED: '+error.message:data}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));a.download=`backup_${out.company.name}_${today()}.json`;a.click()}
 function printWin(title,body,css=''){const w=window.open('','_blank');if(!w)return toast('Popup allow kara');w.document.write(`<html><head><title>${title}</title><style>body{font:14px system-ui,sans-serif;padding:30px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #bbb;padding:7px 9px;text-align:left}h2,h3{margin:0}${css}</style></head><body>${body}<script>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}
 async function receipt(id){const p=(await sb.from('payments').select('*').eq('id',id).maybeSingle()).data;if(!p)return;
