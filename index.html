@@ -41,6 +41,7 @@ td{padding:11px 12px;border-top:1px solid var(--bd);white-space:nowrap}tr:hover 
 </style></head><body><div id="app"></div><div id="toast"></div><script>
 const URL_='https://xggzsdhijlmwmgiecjsf.supabase.co',KEY='sb_publishable_dlqLysZMJLzmpBPkWKt5lg_6QTbbn-5';
 const sb=supabase.createClient(URL_,KEY);
+const VAPID_PUB='BEW6DqYF6IFQs6FNOA-7W4ZPS5aL2HUez1A_MvsuS_CGSxcnrTPEGsSPxsFTujusUMpZ5EHaWHEsG_FuXrMB_Bg';
 let me,cos=[],cid,tab='dash',items=[],parties=[],emps=[];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -62,7 +63,7 @@ async function boot(){
  if(!p||!p.active){await sb.auth.signOut();return loginUI(pe?'DB error: '+pe.message:!p?'Profile sapdla nahi (id: '+session.user.id+')':'Account disabled ahe')}
  me=p;{const st=(await sb.from('user_settings').select('*').eq('user_id',p.id).maybeSingle()).data;me.notify=!st||st.notify!==false;me.seen=(st&&st.seen_at)||'1970-01-01T00:00:00Z'}if(me.role!='admin'&&tab=='dash')tab='uhome';if(me.role=='admin'&&tab=='uhome')tab='dash';cos=(await sb.from('companies').select('*').order('name')).data||[];
  cid=localStorage.getItem('cid');if(!cos.find(x=>x.id==cid))cid=cos[0]?.id;
- await loadRef();shell();listen()}
+ await loadRef();shell();listen();syncPush()}
 async function loadRef(){if(!cid){items=[];parties=[];emps=[];return}
  [items,parties,emps]=await Promise.all(['items','parties','employees'].map(t=>sb.from(t).select('*').eq('company_id',cid).order('name').then(r=>r.data||[])))}
 const NAV=[['Main',[['dash','Dashboard','home'],['notifs','Notifications','bell']]],['Operations',[['production','Production','layers'],['sale','Sale','cart'],['receive','Material Receive','truck'],['issue','Material Issue / Used','tag'],['stock','Stock','box'],['expreq','Expense Request','alert'],['saldem','Salary Demand','users'],['empbook','Employee Book','layers'],['vouchers','Payment Vouchers','rup'],['quotation','Quotations','tag'],['order','Sales Orders','cart'],['report','Daily Report','dl'],['weekly','Weekly Report','dl'],['demand','Material Demand','alert'],['payments','Payments / Receipt','rup'],['statement','Party Statement','users']]],['Master',[['parties','Parties','users'],['items','Items','tag'],['employees','Employees','users']]],['Admin',[['companies','Companies','bld'],['users','Users','shield'],['settings','Company Settings','bld'],['activity','Activity History','layers'],['backup','Backup','dl']],1]];
@@ -207,13 +208,13 @@ function listen(){if(window._ch)sb.removeChannel(window._ch);
  window._ch=sb.channel('notifs').on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'},p=>{const x=p.new;if(!me.notify||(x.to_role=='admin'&&me.role!='admin'))return;
   toast('🔔 '+x.message);if('Notification' in window&&Notification.permission=='granted')new Notification('Company ERP',{body:x.message});
   if(tab=='notifs')notifUI();else refreshBell()}).subscribe()}
-async function setNotify(v){me.notify=v;await saveSet();if(v&&'Notification' in window&&Notification.permission=='default')Notification.requestPermission();toast(v?'Notifications ON':'Notifications OFF');refreshBell()}
+async function setNotify(v){me.notify=v;await saveSet();if(v)enablePush();else disablePush();toast(v?'Notifications ON':'Notifications OFF');refreshBell()}
 function sendNotif(){modal('Send Notification',[{k:'m',l:'Message'},{k:'a',l:'Kunala pathvaychi',t:'select',o:sel([['all','Sagle users (hya company che)'],['admin','Fakt admins']])}],async f=>{
  if(fail((await sb.from('notifications').insert({company_id:cid,message:f.get('m'),kind:'message',to_role:f.get('a'),created_by:me.id})).error))return;toast('Pathavla');notifUI();return 1})}
 async function notifUI(){
  const n=(await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100)).data||[];
  me.seen=new Date().toISOString();await saveSet();setBell(0);
- $('#pg').innerHTML=`<div class=ph><h1>Notifications</h1><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type=checkbox style="width:auto" ${me.notify?'checked':''} onchange="setNotify(this.checked)">Notifications ON</label>${me.role=='admin'?`<button class=btn onclick="sendNotif()">${ic('plus')}Send Notification</button>`:''}</div><div class=card>${n.map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><span class=bd>${esc(x.kind||'entry')}</span> ${esc(x.message)}<br><small style="color:var(--mu)">${new Date(x.created_at).toLocaleString('en-IN')}${me.role=='admin'?' · '+esc((cos.find(c=>c.id==x.company_id)||{}).name):''}</small></div>`).join('')||'<div class=empty>Notifications nahit</div>'}</div>`}
+ $('#pg').innerHTML=`<div class=ph><h1>Notifications</h1><button class="btn g sm" onclick="enablePush()">Phone push chalu kara</button><label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type=checkbox style="width:auto" ${me.notify?'checked':''} onchange="setNotify(this.checked)">Notifications ON</label>${me.role=='admin'?`<button class=btn onclick="sendNotif()">${ic('plus')}Send Notification</button>`:''}</div><div class=card>${n.map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><span class=bd>${esc(x.kind||'entry')}</span> ${esc(x.message)}<br><small style="color:var(--mu)">${new Date(x.created_at).toLocaleString('en-IN')}${me.role=='admin'?' · '+esc((cos.find(c=>c.id==x.company_id)||{}).name):''}</small></div>`).join('')||'<div class=empty>Notifications nahit</div>'}</div>`}
 function reportUI(){$('#pg').innerHTML=`<div class=ph><h1>Daily Report</h1><input id=rd type=date value="${today()}" style="max-width:170px" onchange="runReport()"><button class="btn g" onclick="printRep()">Print / PDF</button>${me.role=='admin'?`<button class=btn onclick="sendRep()">Send to admins</button>`:''}</div><div id=rr><div class="card empty">Loading...</div></div>`;runReport()}
 async function sendRep(){const{error}=await sb.rpc('daily_summary');if(fail(error))return;toast('Aajcha summary admins la pathavla')}
 async function runReport(){const d=$('#rd').value;
@@ -414,6 +415,17 @@ async function runWeekly(){const e=$('#wd').value,days=[...Array(7)].map((_,i)=>
  $('#wr').innerHTML=`<div class=kp><div class="card k"><div><b>${fmtd(days[0])} - ${fmtd(e)}</b><span>Hafta (Thursday te Wednesday)</span></div></div><div class="card k"><div><b>${colT.reduce((a,b)=>a+b,0)}</b><span>Total production qty</span></div></div></div><div class="card tw">${tbl}</div>`}
 function printWk(){printWin('Weekly Production Report',`<h2>${esc(cname())}</h2><h3 style="margin:10px 0">Weekly Production Report</h3><p>${_wk.period}</p>${_wk.tbl}`,'@page{size:A4 landscape}')}
 
+const u8=b=>{const p='='.repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+async function enablePush(quiet){try{
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return quiet||toast('Ha browser push support karat nahi (iPhone var app Home Screen var add kara)');
+ let perm=Notification.permission;if(perm=='default'&&!quiet)perm=await Notification.requestPermission();
+ if(perm!='granted')return quiet||toast('Notification permission Allow kara (browser / phone settings)');
+ const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)});
+ const j=sub.toJSON();const{error}=await sb.rpc('register_push',{ep:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,u:navigator.userAgent.slice(0,120)});
+ if(error)return quiet||toast('Push save error: '+error.message);quiet||toast('Phone notifications chalu zale')}catch(e){quiet||toast('Push error: '+e.message)}}
+async function disablePush(){try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub){await sb.rpc('unregister_push',{ep:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
+function syncPush(){if('Notification' in window&&Notification.permission=='granted'&&me.notify)enablePush(true)}
 function home(){const T=[['production','Production','layers','#4f46e5,#7c3aed'],['sale','Sale','cart','#059669,#10b981'],['receive','Material Receive','truck','#d97706,#f59e0b'],['issue','Material Issue','tag','#7c3aed,#a855f7'],['stock','Stock','box','#0891b2,#06b6d4'],['demand','Material Demand','alert','#dc2626,#f97316'],['expreq','Expense Request','rup','#0f766e,#14b8a6'],['saldem','Salary Demand','users','#be185d,#ec4899']];
  $('#pg').style.cssText='padding:12px;max-width:none';
  $('#pg').innerHTML=`<div class=tiles>${T.map(t=>`<a class=tile style="background:linear-gradient(135deg,${t[3]})" onclick="go('${t[0]}')">${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</div>`}
