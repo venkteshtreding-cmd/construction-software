@@ -40,7 +40,13 @@ td{padding:11px 12px;border-top:1px solid var(--bd);white-space:nowrap}tr:hover 
 @media(max-width:860px){.side{transform:translateX(-100%)}.side.o{transform:none}.main{margin-left:0}.g2,.lg{grid-template-columns:1fr}.lgl{display:none}.pg{padding:14px}.top{padding:10px 14px}.hb{display:flex}}
 </style></head><body><div id="app"></div><div id="toast"></div><script>
 const URL_='https://xggzsdhijlmwmgiecjsf.supabase.co',KEY='sb_publishable_dlqLysZMJLzmpBPkWKt5lg_6QTbbn-5';
-const sb=supabase.createClient(URL_,KEY);
+// "JWT expired" aala tar token auto-refresh karun same request parat pathavto
+const sbFetch=async(u,o={})=>{const r=await fetch(u,o);if(r.status!=401)return r;
+ const t=await r.clone().text().catch(()=>'');if(!/JWT expired/i.test(t))return r;
+ const{data,error}=await sb.auth.refreshSession();
+ if(error||!data||!data.session){await sb.auth.signOut();setTimeout(()=>boot(),0);return r}
+ const h=new Headers(o.headers||{});h.set('Authorization','Bearer '+data.session.access_token);return fetch(u,{...o,headers:h})};
+const sb=supabase.createClient(URL_,KEY,{global:{fetch:sbFetch}});
 const VAPID_PUB='BEW6DqYF6IFQs6FNOA-7W4ZPS5aL2HUez1A_MvsuS_CGSxcnrTPEGsSPxsFTujusUMpZ5EHaWHEsG_FuXrMB_Bg';
 let me,cos=[],cid,tab='dash',items=[],parties=[],emps=[];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -435,6 +441,7 @@ function quickNew(k){if(k=='employee')return quickEmp();document.querySelectorAl
   if(it){v.kind=k;v.unit=f.get('unit')||'nos';if(f.get('min_stock'))v.min_stock=+f.get('min_stock');if(f.get('opening_stock'))v.opening_stock=+f.get('opening_stock')}else{v.type=k;if(f.get('phone'))v.phone=f.get('phone')}
   if(fail((await sb.from(it?'items':'parties').insert(v)).error))return;
   await loadRef();toast('Saved');setTimeout(()=>window.add&&window.add(),0);return 1})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof me!='undefined'&&me)sb.auth.getSession()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._ip=e;const b=$('#inst');if(b)b.style.display=''});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 boot();
