@@ -12,7 +12,7 @@ webpush.setVapidDetails(
 
 const TITLES: Record<string, string> = {
   demand: "Material Demand", lowstock: "LOW STOCK", report: "Report", request: "Request",
-  voucher: "Payment Pavti", document: "Quotation / Order", message: "Message", entry: "Navin Entry",
+  voucher: "Payment Pavti", document: "Quotation / Order", message: "Message", entry: "Navin Entry", change: "Edit / Delete",
 };
 
 Deno.serve(async (req) => {
