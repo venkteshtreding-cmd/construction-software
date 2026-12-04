@@ -147,7 +147,8 @@ async function render(){
  else if(tab=='activity')page({title:'Activity History',table:'activity_log',ro:1,fields:[],cols:['created_at','user_name','action','table_name','details']});
  else if(tab=='notifs')notifUI();
  else if(tab=='stock')stockUI();else if(tab=='users')usersUI();
- else if(tab=='backup')$('#pg').innerHTML=`<div class=ph><h1>Backup</h1></div><div class=card><h3>${esc((cos.find(c=>c.id==cid)||{}).name)}</h3><p style="color:var(--mu);margin-bottom:14px">Hya company cha sagla data (items, parties, entries, payments, demands, quotations, orders, vouchers, employees, salary/expense requests, employee book, settings, notifications, activity) JSON file madhe download hoil.</p><button class=btn onclick="backup()">${ic('dl')}Download Backup</button></div>`}
+ else if(tab=='backup')$('#pg').innerHTML=`<div class=ph><h1>Backup</h1></div><div class=card><h3>${esc((cos.find(c=>c.id==cid)||{}).name)}</h3><p style="color:var(--mu);margin-bottom:14px">Hya company cha sagla data (items, parties, entries, payments, demands, quotations, orders, vouchers, employees, salary/expense requests, employee book, settings, notifications, activity) JSON file madhe download hoil.</p><button class=btn onclick="backup()">${ic('dl')}Download Backup</button></div>
+ <div class=card style="margin-top:16px"><h3>Restore (backup parat bhara)</h3><p style="color:var(--mu);margin-bottom:14px">Download kelela backup (.json) nivda. <b>Merge</b>: ahe tya data sobat milto. <b>Replace</b>: ya company cha current data delete karun backup cha thevto (adhi aajcha backup auto download hoto). Kahi chuk zali tar sagla restore cancel hoto, adha-kacha data thevla jaat nahi.</p><button class="btn g" onclick="$('#rf').click()">${ic('dl')}Backup file nivda</button><input id=rf type=file accept=".json,application/json" style="display:none" onchange="restoreStart(event)"></div>`}
 
 async function dash(){
  const d7=new Date(Date.now()-6*864e5-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),T=today();
@@ -531,6 +532,22 @@ async function mkSlip(id){const x=_sl[id],st=await getSet(),m0=x.meta;
   if(meta.net>0)await sb.from('emp_entries').insert({company_id:cid,employee_id:x.e.id,kind:'salary_paid',amount:meta.net,ref_month:meta.month,entry_date:today(),note:'Slip '+vno(r.data),voucher_id:r.data.id,created_by:me.id});
   toast('Slip tayar: '+vno(r.data));runSlip();return 1})}
 
+const RT=['items','parties','employees','employee_pay','company_settings','demands','quotations','sales_orders','vouchers','salary_demands','expense_requests','txns','payments','attendance','emp_entries'];
+async function restoreStart(ev){const file=ev.target.files[0];ev.target.value='';if(!file)return;let j;try{j=JSON.parse(await file.text())}catch(e){return toast('File chuki ahe (JSON navhe)')}
+ if(!j.company||!j.company.id)return toast('Ha ya ERP cha backup nahi');
+ let target=cos.find(c=>c.id==j.company.id);
+ if(!target){if(!confirm('Ha backup "'+j.company.name+'" company cha ahe, ti ata ERP madhe nahi (delete zali asu shakte).\nSame naavane parat banvun restore karu ka?'))return;
+  const r=await sb.from('companies').insert({id:j.company.id,name:j.company.name});if(fail(r.error))return;
+  cos=(await sb.from('companies').select('*').order('name')).data||[];target=cos.find(c=>c.id==j.company.id)}
+ if(!target)return toast('Company banvta aali nahi');
+ const counts=RT.filter(t=>Array.isArray(j[t])&&j[t].length).map(t=>t+': '+j[t].length).join('\n');
+ if(!confirm('Backup: '+j.company.name+'\nDate: '+String(j.date||'').slice(0,10)+'\n\n'+(counts||'(data nahi)')+'\n\nPudhe jaa?'))return;
+ modal('Restore - '+esc(j.company.name),[{k:'mode',l:'Kasa restore karaycha',t:'select',o:sel([['merge','Merge - ahe tya data sobat milva'],['wipe','Replace - current data delete karun backup cha thev']])},{k:'ok',l:'Confirm sathi RESTORE asa lihaa'}],async f=>{
+  if(f.get('ok').trim().toUpperCase()!='RESTORE')return toast('RESTORE lihaa');
+  const wipe=f.get('mode')=='wipe';if(wipe)await backup();
+  const payload={company:j.company};RT.forEach(t=>{if(Array.isArray(j[t]))payload[t]=j[t]});
+  toast('Restore chalu ahe, thamba...');const{data,error}=await sb.rpc('restore_company',{cid:target.id,payload,wipe});
+  if(fail(error))return;cid=target.id;localStorage.setItem('cid',cid);await loadRef();shell();toast('Restore zala: '+Object.entries(data||{}).map(([k,v])=>k+' '+v).join(', '));return 1})}
 function home(){const T=[['production','Production','layers','#4f46e5,#7c3aed'],['sale','Sale','cart','#059669,#10b981'],['receive','Material Receive','truck','#d97706,#f59e0b'],['issue','Material Issue','tag','#7c3aed,#a855f7'],['stock','Stock','box','#0891b2,#06b6d4'],['demand','Material Demand','alert','#dc2626,#f97316'],['expreq','Expense Request','rup','#0f766e,#14b8a6'],['saldem','Salary Demand','users','#be185d,#ec4899'],['attend','Attendance','layers','#15803d,#22c55e']];
  $('#pg').style.cssText='padding:12px;max-width:none';
  $('#pg').innerHTML=`<div class=tiles>${T.map(t=>`<a class=tile style="background:linear-gradient(135deg,${t[3]})" onclick="go('${t[0]}')">${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</div>`}
